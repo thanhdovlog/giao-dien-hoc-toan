@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Đăng nhập - Học Toán Online</title>
+    <style>
+        body { font-family: Arial, sans-serif; text-align: center; margin-top: 50px; }
+        .container { border: 1px solid #ccc; padding: 20px; width: 300px; margin: 0 auto; border-radius: 10px; }
+        input { margin: 10px 0; padding: 10px; width: 90%; }
+        button { padding: 10px 20px; background-color: #28a745; color: white; border: none; cursor: pointer; border-radius: 5px; }
+        button:hover { background-color: #218838; }
+        a { text-decoration: none; color: #007bff; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Đăng Nhập</h2>
+    <input type="email" id="email" placeholder="Nhập Email của bạn">
+    <input type="password" id="password" placeholder="Nhập Mật khẩu">
+    <button onclick="login()">Đăng Nhập</button>
+    <br><br>
+    <a href="index.html">Chưa có tài khoản? Đăng ký ngay</a>
+</div>
+
+<script>
+    async function login() {
+        const email = document.getElementById('email').value;
+        const password = document.getElementById('password').value;
+
+        try {
+            const response = await fetch('https://hoc-toan-online.onrender.com/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                alert("Đăng nhập thành công!");
+                
+                // Lưu "chìa khóa" (Token) vào bộ nhớ trình duyệt
+                localStorage.setItem('token', data.token);
+                
+                // Trí tuệ nhân tạo ở đây: Phân loại user để cho vào đúng phòng
+                if (data.role === 'giaovien') {
+                    window.location.href = 'giaovien-test.html';
+                } else {
+                    window.location.href = 'hocsinh-test.html';
+                }
+            } else {
+                alert("Đăng nhập thất bại: " + data.message);
+            }
+        } catch (error) {
+            alert("Không thể kết nối đến máy chủ. Vui lòng thử lại sau.");
+        }
+    }
+</script>
+
+</body>
+</html>
