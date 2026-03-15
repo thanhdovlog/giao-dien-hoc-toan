@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Giao diện Học Sinh - Làm bài thi</title>
+    <script src="https://unpkg.com/mathlive"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 20px; background: #e0f7fa; display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; margin: 0;}
+        .box { background: white; padding: 30px; width: 600px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        input, button { width: 100%; padding: 15px; margin-top: 15px; box-sizing: border-box; border-radius: 10px; border: 1px solid #ccc; font-size: 16px;}
+        button { background: #ff9800; color: white; border: none; cursor: pointer; font-weight: bold; font-size: 18px; transition: 0.2s;}
+        button:hover { background: #f57c00; transform: translateY(-2px); }
+        
+        .option-btn { background: #f8f9fa; color: #333; margin: 10px 0; border: 2px solid #e0e0e0; text-align: left; display: flex; align-items: center; gap: 10px; padding: 15px;}
+        .option-btn:hover { border-color: #ff9800; background: #fff3e0; }
+        
+        .leaderboard-item { display: flex; justify-content: space-between; padding: 12px; border-bottom: 1px solid #eee; align-items: center;}
+        .leaderboard-item:last-child { border-bottom: none; }
+        .rank-1 { color: #d32f2f; font-weight: bold; font-size: 22px; }
+        .rank-2 { color: #f57c00; font-weight: bold; font-size: 20px; }
+        .rank-3 { color: #388e3c; font-weight: bold; font-size: 18px; }
+
+        /* Chỉnh CSS cho MathLive hiển thị đẹp hơn */
+        math-field { font-size: 18px; background: transparent; border: none; outline: none; padding: 0;}
+        .question-text math-field { font-size: 22px; font-weight: bold; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div class="box" id="login-section">
+        <h2 style="color: #ff9800; text-align: center;">🎓 Cổng Học Sinh</h2>
+        <p style="text-align: center; color: #666;">(Hãy dùng tài khoản Role: student để đăng nhập)</p>
+        <input type="email" id="email" placeholder="Email học sinh (VD: hocsinh@gmail.com)">
+        <input type="password" id="password" placeholder="Mật khẩu">
+        <button onclick="login()">Đăng nhập vào Hệ thống</button>
+        <p id="login-msg" style="color: red; text-align: center; font-weight: bold;"></p>
+    </div>
+
+    <div class="box" id="exam-section" style="display: none;">
+        <h2 style="color: #0288d1; text-align: center;">🚀 Nhập Mã Đề Thi</h2>
+        <p style="text-align: center; color: #666; font-size: 14px;">(Lấy mã đề từ Thầy/Cô giáo của bạn)</p>
+        <input type="text" id="exam-id" placeholder="Dán Mã Đề Thi vào đây..." style="text-align: center; font-weight: bold; font-size: 18px;">
+        <button onclick="loadExam()" style="background: #0288d1;">Vào phòng thi ngay</button>
+        
+        <hr style="margin: 30px 0; border-top: 2px dashed #eee;">
+        
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="color: #fbc02d; margin: 0;">🏆 Top Xếp Hạng Tháng Này</h3>
+            <button onclick="loadLeaderboard()" style="background: #4caf50; width: auto; font-size: 14px; padding: 8px 15px; margin: 0;">🔄 Cập nhật</button>
+        </div>
+        <div id="leaderboard" style="margin-top: 15px; background: #fffde7; padding: 15px; border-radius: 10px; border: 1px solid #fff59d;"></div>
+    </div>
+
+    <div class="box" id="quiz-section" style="display: none; text-align: center;">
+        <h2 id="exam-title" style="color: #d32f2f; margin-top: 0;">Đang tải đề thi...</h2>
+        <div style="background: #eeeeee; border-radius: 20px; height: 10px; width: 100%; margin-bottom: 20px;">
+            <div id="progress-bar" style="background: #4caf50; height: 10px; width: 0%; border-radius: 20px; transition: 0.3s;"></div>
+        </div>
+        <p id="progress-text" style="color: #666; font-weight: bold;"></p>
+        
+        <div id="question-container" style="text-align: left; margin-top: 20px;"></div>
+    </div>
+
+    <script>
+        let myToken = ""; 
+        let currentExamId = "";
+        let questions = [];
+        let currentQIndex = 0;
+        let studentAnswers = []; 
+        let startTime = 0;
+
+        // Âm thanh
+        const soundClick = new Audio('https://www.soundjay.com/buttons/sounds/button-09.mp3');
+        const soundTada = new Audio('https://www.soundjay.com/misc/sounds/magic-chime-01.mp3');
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            
+            if(res.ok && data.user.role === 'student') {
+                myToken = data.token;
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('exam-section').style.display = 'block';
+                loadLeaderboard(); // Vừa vào sảnh là load luôn bảng xếp hạng
+            } else {
+                document.getElementById('login-msg').innerText = "❌ Lỗi: Sai thông tin hoặc bạn không phải Học sinh!";
+            }
+        }
+
+        async function loadExam() {
+            currentExamId = document.getElementById('exam-id').value.trim();
+            if(!currentExamId) return alert("Vui lòng nhập Mã Đề!");
+
+            // [BUG BOUNTY GÓC NHÌN]: Hacker F12 ở đây chỉ nhận được nội dung câu hỏi, không hề có đáp án đúng (correctAnswer đã bị Server giấu).
+            const res = await fetch(`https://hoc-toan-online.onrender.com/api/exams/${currentExamId}`, {
+                headers: { 'Authorization': 'Bearer ' + myToken }
+            });
+            const data = await res.json();
+            
+            if(res.ok) {
+                questions = data.questions;
+                document.getElementById('exam-title').innerText = data.title;
+                document.getElementById('exam-section').style.display = 'none';
+                document.getElementById('quiz-section').style.display = 'block';
+                startTime = Date.now();
+                renderQuestion();
+            } else {
+                alert("❌ Không tìm thấy đề thi. Hãy kiểm tra lại mã đề!");
+            }
+        }
+
+        function renderQuestion() {
+            if (currentQIndex >= questions.length) {
+                submitExam();
+                return;
+            }
+
+            const q = questions[currentQIndex];
+            document.getElementById('progress-text').innerText = `Câu ${currentQIndex + 1} / ${questions.length}`;
+            document.getElementById('progress-bar').style.width = `${(currentQIndex / questions.length) * 100}%`;
+            
+            const container = document.getElementById('question-container');
+            container.innerHTML = `
+                <div class="question-text">
+                    <math-field read-only>${q.content}</math-field>
+                </div>
+                <button class="option-btn" onclick="selectAnswer('${q._id}', 'A')"><b>A.</b> <math-field read-only>${q.options[0]}</math-field></button>
+                <button class="option-btn" onclick="selectAnswer('${q._id}', 'B')"><b>B.</b> <math-field read-only>${q.options[1]}</math-field></button>
+                <button class="option-btn" onclick="selectAnswer('${q._id}', 'C')"><b>C.</b> <math-field read-only>${q.options[2]}</math-field></button>
+                <button class="option-btn" onclick="selectAnswer('${q._id}', 'D')"><b>D.</b> <math-field read-only>${q.options[3]}</math-field></button>
+            `;
+        }
+
+        function selectAnswer(qId, option) {
+            soundClick.currentTime = 0; 
+            soundClick.play(); // Phát tiếng Ting
+            
+            // Ghi nhận đáp án học sinh chọn
+            studentAnswers.push({ questionId: qId, selectedOption: option });
+            currentQIndex++;
+            renderQuestion(); // Chuyển câu tiếp theo
+        }
+
+        async function submitExam() {
+            const timeTaken = Math.floor((Date.now() - startTime) / 1000); 
+            document.getElementById('progress-bar').style.width = `100%`;
+            document.getElementById('question-container').innerHTML = "<h3 style='text-align:center;'>Đang gửi bài lên hệ thống... ⏳</h3>";
+
+            // [BUG BOUNTY GÓC NHÌN]: Chỉ gửi đáp án (A, B, C...) lên Server. Việc chấm điểm do Server làm, chống tuyệt đối hack điểm.
+            const res = await fetch(`https://hoc-toan-online.onrender.com/api/exams/${currentExamId}/submit`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + myToken },
+                body: JSON.stringify({ answers: studentAnswers, timeTaken: timeTaken })
+            });
+
+            const data = await res.json();
+            if(res.ok) {
+                soundTada.play(); // Nhạc ăn mừng
+                document.getElementById('question-container').innerHTML = `
+                    <h1 style="color: #4caf50; font-size: 60px; margin: 10px 0;">${data.score} Điểm</h1>
+                    <p style="font-size: 18px;">Bạn làm đúng <b>${data.correctCount} / ${data.totalQuestions}</b> câu.</p>
+                    <p style="color: #666;">⏱️ Thời gian hoàn thành: <b>${timeTaken} giây</b></p>
+                    <button onclick="location.reload()" style="background: #0288d1; margin-top: 20px;">Trở về Sảnh chờ</button>
+                `;
+            }
+        }
+
+        async function loadLeaderboard() {
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/leaderboard', {
+                headers: { 'Authorization': 'Bearer ' + myToken }
+            });
+            const data = await res.json();
+            const board = document.getElementById('leaderboard');
+            board.innerHTML = '';
+            
+            if(data.length === 0) return board.innerHTML = "<p style='text-align:center; color: #888;'>Tháng này chưa có ai thi cả. Hãy là người đầu tiên!</p>";
+
+            data.forEach((stat, index) => {
+                let rankClass = '';
+                let rankMedal = `${index + 1}.`;
+                if(index === 0) { rankClass = 'rank-1'; rankMedal = '🥇'; }
+                else if(index === 1) { rankClass = 'rank-2'; rankMedal = '🥈'; }
+                else if(index === 2) { rankClass = 'rank-3'; rankMedal = '🥉'; }
+
+                board.innerHTML += `
+                    <div class="leaderboard-item">
+                        <span class="${rankClass}">${rankMedal} ${stat.userId.fullname}</span>
+                        <div style="text-align: right;">
+                            <span style="color: #d32f2f; font-weight: bold; font-size: 18px;">${stat.totalScore}</span> <small>điểm</small><br>
+                            <small style="color: #888;">(⏱️ ${stat.totalTime}s)</small>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+    </script>
+</body>
+</html>

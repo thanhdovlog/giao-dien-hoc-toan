@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Đăng Ký</title>
+    <style>
+        body { font-family: Arial; padding: 50px; background: #f4f4f4; }
+        .box { background: white; padding: 20px; width: 300px; border-radius: 10px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        input, select, button { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; }
+        button { background: #28a745; color: white; border: none; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="box">
+        <h3>Đăng ký tài khoản</h3>
+        <input type="text" id="fullname" placeholder="Họ và tên" value="Thầy Tuấn Anh">
+        <input type="email" id="email" placeholder="Email" value="tuananh@gmail.com">
+        <input type="password" id="password" placeholder="Mật khẩu" value="123456">
+        <select id="role">
+            <option value="student">Học sinh</option>
+            <option value="teacher" selected>Giáo viên</option>
+        </select>
+        <button onclick="dangKy()">Đăng ký ngay</button>
+        <p id="thongbao" style="color: red; font-weight: bold;"></p>
+    </div>
+
+    <script>
+        async function dangKy() {
+            const fullname = document.getElementById('fullname').value;
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const role = document.getElementById('role').value;
+
+            // Gửi dữ liệu về Server của bạn ở cổng 5000
+            const response = await fetch('https://hoc-toan-online.onrender.com/api/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fullname, email, password, role })
+            });
+
+            const data = await response.json();
+            document.getElementById('thongbao').innerText = data.message;
+        }
+    </script>
+</body>
+</html>

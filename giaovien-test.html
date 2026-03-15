@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Không gian Giáo viên (Bản Hoàn Thiện)</title>
+    <script src="https://unpkg.com/mathlive"></script>
+    <style>
+        body { font-family: Arial; padding: 20px; background: #f0f2f5; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap;}
+        .box { background: white; padding: 20px; width: 450px; border-radius: 10px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); margin-bottom: 20px;}
+        input[type="email"], input[type="password"], input[type="text"], input[type="number"], select { width: 100%; padding: 10px; margin-top: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 5px;}
+        button { width: 100%; padding: 10px; margin-top: 10px; background: #6f42c1; color: white; border: none; cursor: pointer; font-weight: bold; border-radius: 5px; }
+        button:hover { background: #5a32a3; }
+        .folder-item { background: #e9ecef; padding: 10px; margin-top: 10px; border-radius: 5px; cursor: pointer; border-left: 4px solid #6f42c1;}
+        .folder-item:hover { background: #d1d4d7; }
+        .question-item { background: #e3f2fd; padding: 10px; margin-top: 10px; border-radius: 5px; border-left: 4px solid #2196f3; font-size: 16px; display: flex; align-items: flex-start; gap: 10px;}
+        .q-checkbox { transform: scale(1.5); margin-top: 5px; cursor: pointer; }
+        hr { border: 0; border-top: 1px solid #ddd; margin: 20px 0; }
+        
+        math-field { font-size: 16px; padding: 5px; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; background: #fff; width: 100%; box-sizing: border-box; }
+        math-field:focus-within { border-color: #6f42c1; outline: none; }
+        .exam-panel { background: #fff3cd; border: 1px dashed #ffc107; padding: 15px; border-radius: 8px; margin-top: 20px; }
+    </style>
+</head>
+<body>
+
+    <div class="box" id="login-section">
+        <h3>Đăng nhập Giáo viên</h3>
+        <input type="email" id="email" placeholder="Email giáo viên">
+        <input type="password" id="password" placeholder="Mật khẩu">
+        <button onclick="login()">Đăng nhập</button>
+        <p id="login-msg" style="color: red;"></p>
+    </div>
+
+    <div class="box" id="workspace" style="display: none;">
+        <h3 style="color: #28a745;">📁 Thư mục của tôi</h3>
+        <input type="text" id="folder-name" placeholder="Tên thư mục mới (VD: Toán 10)">
+        <button onclick="createFolder()" style="background: #28a745;">+ Tạo thư mục</button>
+        <div id="folder-list"></div>
+    </div>
+
+    <div class="box" id="question-workspace" style="display: none;">
+        <h3 style="color: #e83e8c;">📝 Soạn câu hỏi</h3>
+        <math-field id="q-content">x = \frac{1}{2}</math-field>
+        <math-field id="q-optA">A</math-field>
+        <math-field id="q-optB">B</math-field>
+        <math-field id="q-optC">C</math-field>
+        <math-field id="q-optD">D</math-field>
+        <select id="q-correct">
+            <option value="A">Đúng: A</option>
+            <option value="B">Đúng: B</option>
+            <option value="C" selected>Đúng: C</option>
+            <option value="D">Đúng: D</option>
+        </select>
+        <button onclick="createQuestion()" style="background: #e83e8c;">💾 Lưu câu hỏi</button>
+        <p id="q-msg"></p>
+    </div>
+
+    <div class="box" id="exam-workspace" style="display: none; width: 500px;">
+        <h3 style="color: #007bff;">📦 Kho câu hỏi trong thư mục</h3>
+        <p style="font-size: 13px;">Tích vào ô vuông để chọn câu hỏi đưa vào Đề thi.</p>
+        <div id="question-list"></div>
+
+        <div class="exam-panel">
+            <h3 style="color: #d35400; margin-top:0;">🚀 Đóng gói Đề Thi</h3>
+            <input type="text" id="exam-title" placeholder="Tên Đề (VD: Bài test 15 phút Toán 10)">
+            <input type="number" id="exam-time" placeholder="Thời gian làm bài (Phút)" value="15">
+            <button onclick="createExam()" style="background: #d35400; font-size: 18px;">🔥 TẠO ĐỀ THI</button>
+            <p id="exam-msg" style="margin-top: 15px; text-align: center;"></p>
+        </div>
+    </div>
+
+    <script>
+        let myToken = ""; 
+        let currentFolderId = "";
+
+        async function login() {
+            const email = document.getElementById('email').value;
+            const password = document.getElementById('password').value;
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password })
+            });
+            const data = await res.json();
+            if(res.ok && data.user.role === 'teacher') {
+                myToken = data.token;
+                document.getElementById('login-section').style.display = 'none';
+                document.getElementById('workspace').style.display = 'block';
+                getFolders(); 
+            } else {
+                document.getElementById('login-msg').innerText = "❌ Lỗi đăng nhập!";
+            }
+        }
+
+        async function createFolder() {
+            const name = document.getElementById('folder-name').value;
+            await fetch('https://hoc-toan-online.onrender.com/api/folders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + myToken },
+                body: JSON.stringify({ name: name })
+            });
+            getFolders();
+        }
+
+        async function getFolders() {
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/folders', {
+                headers: { 'Authorization': 'Bearer ' + myToken }
+            });
+            const folders = await res.json();
+            const listDiv = document.getElementById('folder-list');
+            listDiv.innerHTML = '';
+            folders.forEach(f => {
+                listDiv.innerHTML += `<div class="folder-item" onclick="openFolder('${f._id}')">📂 ${f.name}</div>`;
+            });
+        }
+
+        function openFolder(id) {
+            currentFolderId = id;
+            document.getElementById('question-workspace').style.display = 'block';
+            document.getElementById('exam-workspace').style.display = 'block';
+            getQuestions(); 
+        }
+
+        async function createQuestion() {
+            const content = document.getElementById('q-content').value;
+            const options = [
+                document.getElementById('q-optA').value,
+                document.getElementById('q-optB').value,
+                document.getElementById('q-optC').value,
+                document.getElementById('q-optD').value
+            ];
+            const correctAnswer = document.getElementById('q-correct').value;
+
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/questions', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + myToken },
+                body: JSON.stringify({ folderId: currentFolderId, content, options, correctAnswer, level: 'de' })
+            });
+            
+            if(res.ok) {
+                document.getElementById('q-msg').innerText = "✅ Đã lưu!";
+                getQuestions();
+            }
+        }
+
+        async function getQuestions() {
+            const res = await fetch(`https://hoc-toan-online.onrender.com/api/questions/folder/${currentFolderId}`, {
+                headers: { 'Authorization': 'Bearer ' + myToken }
+            });
+            const questions = await res.json();
+            const listDiv = document.getElementById('question-list');
+            listDiv.innerHTML = '';
+            
+            questions.forEach((q, index) => {
+                // Thêm Checkbox để chọn câu hỏi
+                listDiv.innerHTML += `
+                    <div class="question-item">
+                        <input type="checkbox" class="q-checkbox" value="${q._id}">
+                        <div style="width: 100%;">
+                            <b>Câu ${index + 1}:</b> <math-field read-only>${q.content}</math-field>
+                            <b style="color:green; font-size: 13px;">Đáp án đúng: ${q.correctAnswer}</b>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        // TÍNH NĂNG MỚI: TẠO ĐỀ THI
+        async function createExam() {
+            // Lấy tất cả các checkbox đang được tích
+            const checkboxes = document.querySelectorAll('.q-checkbox:checked');
+            
+            // Ép thành mảng ID câu hỏi
+            const questionIds = Array.from(checkboxes).map(cb => cb.value);
+            
+            const title = document.getElementById('exam-title').value;
+            const timeLimit = document.getElementById('exam-time').value;
+
+            if(questionIds.length === 0) return alert("Vui lòng chọn ít nhất 1 câu hỏi!");
+            if(!title) return alert("Vui lòng nhập Tên đề thi!");
+
+            const res = await fetch('https://hoc-toan-online.onrender.com/api/exams', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + myToken },
+                body: JSON.stringify({ title, questionIds, timeLimit })
+            });
+
+            const data = await res.json();
+            
+            if(res.ok) {
+                document.getElementById('exam-msg').innerHTML = `
+                    <span style="color: green; font-size: 18px;">✅ Tạo đề thành công!</span><br><br>
+                    Gửi <b>MÃ ĐỀ</b> này cho học sinh:<br>
+                    <b style="font-size: 24px; color: red; background: #fff; padding: 5px; border: 1px dashed red;">${data.exam._id}</b>
+                `;
+            } else {
+                alert("❌ Lỗi: " + data.message);
+            }
+        }
+    </script>
+</body>
+</html>
